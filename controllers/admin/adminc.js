@@ -50,14 +50,6 @@ const register = async (req, res) => {
   }
 };
 
-const jwtSecret = process.env.JWT_SECRET || "CLIENT_SECRET_KEY";
-
-if (!process.env.JWT_SECRET) {
-  console.warn(
-    "Warning: JWT_SECRET is not set. Using fallback secret for development only.",
-  );
-}
-
 // Login
 const login = async (req, res) => {
   try {
@@ -88,20 +80,19 @@ const login = async (req, res) => {
       });
     }
 
+    // Include user role in token signing
     const token = jwt.sign(
       { id: user._id, role: user.role },
-      jwtSecret,
+      process.env.JWT_SECRET,
       {
         expiresIn: "7d",
-      },
+      }
     );
-
-    const isProduction = process.env.NODE_ENV === "production";
 
     res.cookie("token", token, {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
+      secure: false,
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -125,9 +116,7 @@ const login = async (req, res) => {
 
 const authMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization || "";
-  let token = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : authHeader;
+  let token = authHeader.replace("Bearer ", "");
 
   if (!token && req.cookies) {
     token = req.cookies.token;
@@ -141,7 +130,10 @@ const authMiddleware = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, jwtSecret);
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET || "CLIENT_SECRET_KEY",
+    );
 
     if (decoded.role !== "admin") {
       return res.status(403).json({

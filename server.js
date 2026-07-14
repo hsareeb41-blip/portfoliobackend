@@ -21,24 +21,13 @@ mongoose
   .then(() => console.log("Connected to MongoDB"))
   .catch((err) => console.log("Error connecting to MongoDB:", err));
 
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  "http://localhost:3000",
-  "https://portfolio-lilac-two-90.vercel.app",
-].filter(Boolean);
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`CORS origin denied: ${origin}`));
-    }
-  },
-  credentials: true,
-};
-
-app.use(cors(corsOptions));
+const clientOrigin = process.env.CLIENT_URL || "http://localhost:3000";
+app.use(
+  cors({
+    origin: clientOrigin,
+    credentials: true,
+  }),
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
