@@ -80,19 +80,21 @@ const login = async (req, res) => {
       });
     }
 
-    // Include user role in token signing
+    const jwtSecret = process.env.JWT_SECRET || "CLIENT_SECRET_KEY";
     const token = jwt.sign(
       { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
+      jwtSecret,
       {
         expiresIn: "7d",
       }
     );
 
+    const isProduction = process.env.NODE_ENV === "production";
+
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -116,7 +118,9 @@ const login = async (req, res) => {
 
 const authMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization || "";
-  let token = authHeader.replace("Bearer ", "");
+  let token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : authHeader;
 
   if (!token && req.cookies) {
     token = req.cookies.token;
@@ -130,10 +134,8 @@ const authMiddleware = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || "CLIENT_SECRET_KEY",
-    );
+    const jwtSecret = process.env.JWT_SECRET || "CLIENT_SECRET_KEY";
+    const decoded = jwt.verify(token, jwtSecret);
 
     if (decoded.role !== "admin") {
       return res.status(403).json({
